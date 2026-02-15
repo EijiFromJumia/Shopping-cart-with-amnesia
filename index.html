@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shopping Cart</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <h1>Shopping Cart Demo</h1>
+
+    <h2>Products</h2>
+    <div class="products">
+        <div class="product" data-id="1" data-name="Cotton field worker" data-price="1">
+            <h3>Cotton field worker</h3>
+            <p>$1</p><button>Add to Cart</button>
+        </div>
+        <div class="product" data-id="2" data-name="2 swegr legere" data-price="400">
+            <h3>2 swegr legere</h3>
+            <p>$400</p><button>Add to Cart</button>
+        </div>
+        <div class="product" data-id="3" data-name="cp" data-price="49">
+            <h3>cp</h3>
+            <p>$5900</p><button>Add to Cart</button>
+        </div>
+    </div>
+
+    <h2>Your Cart</h2>
+    <div class="cart">
+        <p>Loading cart...</p>
+    </div>
+
+    <script>
+        // --- Utilities ---
+        function getCookie(name) {
+            const value = `; ${document.cookie}`;
+            const parts = value.split(`; ${name}=`);
+            if (parts.length === 2) return parts.pop().split(';').shift();
+        }
+
+        function getSessionId() {
+            let sessionId = getCookie("cartSession");
+            if (!sessionId) {
+                sessionId = crypto.randomUUID();
+                document.cookie = `cartSession=${sessionId}; path=/; max-age=${7 * 24 * 60 * 60}`;
+            }
+            return sessionId;
+        }
+
+        const sessionId = getSessionId();
+
+        let cart = {};
+
+        async function loadCart() {
+            const res = await fetch(`http://localhost:3000/cart/${sessionId}`);
+            const data = await res.json();
+            cart = data.items || {};
+            renderCart();
+        }
+
+        function saveCart() {
+            fetch("http://localhost:3000/cart", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ sessionId, items: cart })
+            });
+        }
+
+        function renderCart() {
+            const cartDiv = document.querySelector(".cart");
+            cartDiv.innerHTML = "";
+            if (Object.keys(cart).length === 0) {
+                cartDiv.innerHTML = "<p>Your cart is empty.</p>";
+                return;
+            }
+            for (const id in cart) {
+                const item = cart[id];
+                const div = document.createElement("div");
+                div.className = "cart-item";
+                div.innerHTML = `
+            <h4>${item.name}</h4>
+            <p>Price: $${item.price}</p>
+            <p>Quantity: ${item.quantity}</p>
+            <button data-id="${id}">Remove</button>
+        `;
+                cartDiv.appendChild(div);
+            }
+
+            cartDiv.querySelectorAll("button").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    const id = btn.dataset.id;
+                    delete cart[id];
+                    saveCart();
+                    renderCart();
+                });
+            });
+        }
+
+        document.querySelectorAll(".product button").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const product = btn.parentElement;
+                const id = product.dataset.id;
+                const name = product.dataset.name;
+                const price = parseFloat(product.dataset.price);
+
+                if (cart[id]) cart[id].quantity += 1;
+                else cart[id] = { name, price, quantity: 1 };
+
+                saveCart();
+                renderCart();
+            });
+        });
+
+        loadCart();
+    </script>
+</body>
+
+</html>
